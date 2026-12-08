@@ -1,0 +1,53 @@
+#!/bin/sh
+# Dirt Village: opens the game in its own app window. The bundle serves the
+# game itself (Contents/Resources/server.py) on a local port, so it works
+# whether or not anything else is running, and reuses a server that is already
+# up from a previous launch.
+BUNDLE="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$BUNDLE/../.." && pwd)"
+URL=""
+
+for PORT in 53929 53930 53931 53932; do
+  if curl -fs --max-time 0.4 "http://127.0.0.1:$PORT/" 2>/dev/null | grep -q "Dirt Village"; then
+    URL="http://127.0.0.1:$PORT/"
+    break
+  fi
+done
+
+if [ -z "$URL" ] && command -v python3 >/dev/null 2>&1; then
+  PORT=$(python3 - <<'PY'
+import socket
+for port in range(53929, 53945):
+    probe = socket.socket()
+    try:
+        probe.bind(("127.0.0.1", port))
+        print(port)
+        break
+    except OSError:
+        pass
+    finally:
+        probe.close()
+PY
+)
+  if [ -n "$PORT" ]; then
+    (cd "$ROOT" && nohup python3 "$BUNDLE/Contents/Resources/server.py" "$ROOT" "$PORT" >/dev/null 2>&1 &)
+    COUNT=0
+    while [ "$COUNT" -lt 20 ]; do
+      if curl -fs --max-time 0.4 "http://127.0.0.1:$PORT/" 2>/dev/null | grep -q "Dirt Village"; then
+        URL="http://127.0.0.1:$PORT/"
+        break
+      fi
+      sleep 0.25
+      COUNT=$((COUNT + 1))
+    done
+  fi
+fi
+
+if [ -z "$URL" ]; then
+  # Last resort: the FreeMilk preview, if the launcher is used while it runs.
+  URL="http://localhost:53929/"
+fi
+
+open -na "Google Chrome" --args --app="$URL" 2>/dev/null && exit 0
+open -na "Microsoft Edge" --args --app="$URL" 2>/dev/null && exit 0
+open "$URL"
