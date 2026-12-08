@@ -227,6 +227,52 @@ export class Terrain {
     return placed;
   }
 
+  /// Cuts exactly `volume` m³ out of the ground at (x, z), spread over a
+  /// circular bite. A bucket takes the same amount from any grid position,
+  /// where a plain disc lowers the ground differently depending on whether
+  /// the teeth fell on a cell or between four of them.
+  carve(x, z, radius, volume, dirt = 1) {
+    if (volume <= 0.0005) return 0;
+
+    const i0 = clamp(Math.floor((x - radius + HALF) / STEP), 0, GRID - 1);
+    const i1 = clamp(Math.ceil((x + radius + HALF) / STEP), 0, GRID - 1);
+    const j0 = clamp(Math.floor((z - radius + HALF) / STEP), 0, GRID - 1);
+    const j1 = clamp(Math.ceil((z + radius + HALF) / STEP), 0, GRID - 1);
+    if (i1 < i0 || j1 < j0) return 0;
+
+    const area = STEP * STEP;
+    let weight = 0;
+    for (let j = j0; j <= j1; j++) {
+      for (let i = i0; i <= i1; i++) {
+        const dx = -HALF + i * STEP - x;
+        const dz = -HALF + j * STEP - z;
+        const distance = Math.hypot(dx, dz);
+        if (distance > radius) continue;
+        weight += (1 - distance / radius) ** 2;
+      }
+    }
+    if (weight <= 0) return 0;
+
+    const scale = volume / (weight * area);
+    for (let j = j0; j <= j1; j++) {
+      for (let i = i0; i <= i1; i++) {
+        const dx = -HALF + i * STEP - x;
+        const dz = -HALF + j * STEP - z;
+        const distance = Math.hypot(dx, dz);
+        if (distance > radius) continue;
+
+        const falloff = (1 - distance / radius) ** 2;
+        const k = j * GRID + i;
+        this.heights[k] -= falloff * scale;
+        this.disturb[k] = Math.min(1, this.disturb[k] + falloff * scale * 9 + 0.05 * dirt);
+      }
+    }
+
+    this.settle(x - radius, x + radius, z - radius, z + radius);
+    this.refreshAround(x, z, radius + 6);
+    return volume;
+  }
+
   /// A blade cutting forward: it bites `cut` metres into the ground under the
   /// blade and pushes a share of that material into a heap just ahead of it.
   /// Wet dirt is shallower to cut and sticks in the blade, so `carry` can be

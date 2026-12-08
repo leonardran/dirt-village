@@ -41,10 +41,10 @@ const MACHINE_COLOURS = ['#f0c04a', '#6fb1d8', '#e0703c'];
 // about 3.5 units ahead; the dump pose holds the bucket over a truck bed.
 const ARM_POSES = {
   rest: { boom: -0.45, stick: 1.5, bucket: 0.4, yaw: 0 },
-  dig: { boom: 0.05, stick: 1.6, bucket: 0.95, yaw: 0 },
-  bite: { boom: -0.15, stick: 1.45, bucket: -0.1, yaw: 0 },
+  dig: { boom: 0.1, stick: 0.9, bucket: 0.5, yaw: 0 },
+  bite: { boom: 0.1, stick: 0.9, bucket: 1.4, yaw: 0 },
   curl: { boom: -0.7, stick: 1.15, bucket: 0.55, yaw: 0 },
-  lift: { boom: -0.45, stick: 1.35, bucket: 0.2, yaw: 0 },
+  lift: { boom: -0.3, stick: 0.7, bucket: 0.2, yaw: 0 },
   dump: { boom: -0.7, stick: 1.0, bucket: -1.1, yaw: 0 }
 };
 
@@ -88,7 +88,7 @@ export class GameScene extends Scene {
     // How much material a full bucket and a full truck bed hold, in m³: these
     // set how long digging takes and how big a heap each tip leaves.
     this.bucketVolume = 2.2;
-    this.truckVolume = 12;
+    this.truckVolume = 8;
     this.version = '0.3.0';
     this.coarse = window.matchMedia('(any-pointer: coarse)').matches;
 
@@ -1620,8 +1620,12 @@ export class GameScene extends Scene {
       return;
     }
 
+    // A fixed bite per cut, not scaled by the frame time: the cut runs at
+    // twelve bites a second whatever the refresh rate, so a stroke takes the
+    // same soil on a slow phone as on a fast one. Wet soil is heavier and
+    // gives way about twice as fast.
     const wet = this.terrain.wetnessAt(x, z);
-    const removed = -this.terrain.deform(x, z, 1.5, -0.4 * (1 + 0.9 * wet) * dt, 1);
+    const removed = this.terrain.carve(x, z, 1.6, 1.3 * (1 + 0.9 * wet) * 0.08, 1);
     machine.fill = Math.min(1, machine.fill + removed / this.bucketVolume);
 
     if (machine.fill > 0.04) {
