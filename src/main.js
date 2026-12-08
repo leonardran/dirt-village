@@ -6,6 +6,7 @@ import { SceneManager } from './scene.js';
 import { GameScene } from './scenes/GameScene.js';
 import { registerIcons } from './icons.js';
 import { themeColor } from './theme.js';
+import { registerServiceWorker } from './pwa.js';
 
 // Published once, before any scene builds its buttons: the HUD refers to them
 // as CSS variables rather than importing this file everywhere.
@@ -28,6 +29,9 @@ registerIcons([
   'map',
   'x'
 ]);
+
+// Makes the game installable as a standalone, offline-capable app.
+registerServiceWorker();
 
 const stage = document.getElementById('stage');
 
