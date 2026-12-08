@@ -1,0 +1,40 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Dirt Village</title>
+<link rel="stylesheet" href="styles/main.css">
+
+<div id="stage"></div>
+<div id="hud"></div>
+
+<!-- The game is ES modules and a service worker, which a file:// address
+     blocks: opening index.html from Finder would leave the page empty. Say
+     where to go instead of showing nothing. -->
+<script>
+  if (location.protocol === 'file:') {
+    document.addEventListener('DOMContentLoaded', () => {
+      const notice = document.createElement('div');
+      notice.style.cssText =
+        'position:fixed;inset:0;z-index:99;display:flex;align-items:center;' +
+        'justify-content:center;padding:28px;background:#10131a;color:#eef2f4;' +
+        'font:16px/1.55 -apple-system,system-ui,sans-serif;text-align:center;';
+      notice.textContent =
+        'Dirt Village has to be served from its own address, not opened as a file. ' +
+        'Open the Dirt Village app, or the game\u2019s local address while its server is running.';
+      document.body.appendChild(notice);
+    });
+  }
+</script>
+
+<!-- Three.js is ESM-only and its addons import the bare specifier "three", so
+     the specifier has to be mapped to the vendored build. The map must come
+     before any module that uses it. Nothing here reaches off-device: every
+     target is a file inside the project. -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three/three.module.min.js",
+    "three/addons/": "./vendor/three/addons/"
+  }
+}
+</script>
+<script type="module" src="src/main.js"></script>

@@ -1,0 +1,347 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f4f5f7;
+  --fg: #10131a;
+  --muted: #6b7280;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #10131a;
+    --fg: #f4f5f7;
+    --muted: #9aa3b2;
+  }
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--fg);
+  font: 16px/1.4 -apple-system, system-ui, sans-serif;
+  /* The canvas handles its own gestures; the page must not pan or bounce. */
+  touch-action: none;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* The 3D canvas fills the panel and bleeds under the device's own chrome. */
+#stage {
+  position: fixed;
+  inset: 0;
+}
+
+#stage canvas { display: block; width: 100%; height: 100%; }
+
+/* Three has no text and no hit-testing, so every control and readout is a DOM
+   element sitting over the canvas. The layer itself is transparent to touch —
+   only its children take input — otherwise it would swallow every tap meant
+   for the world behind it. */
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  /* Keeps controls clear of the notch and the home indicator. */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+           env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+#hud > * { pointer-events: auto; }
+
+.hud-button {
+  width: 64px;
+  height: 64px;
+  border: none;
+  border-radius: 50%;
+  background-color: color-mix(in srgb, var(--fg) 12%, transparent);
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 55%;
+  /* Icons are published as CSS variables by registerIcons(): a button asks for
+     one with `style="background-image: var(--icon-play)"`. */
+}
+
+.hud-button:active { transform: scale(0.94); }
+
+.hud-text {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+/* --- Dirt Village's own interface ------------------------------------
+   The scene owns its palette: dark instrument panels laid over daylight,
+   the way a machine's cab glass reads against bright dirt. */
+
+.hud-panel {
+  position: absolute;
+  background: rgba(11, 15, 19, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  padding: 10px 13px;
+  color: #eaf0f3;
+  font-size: 13px;
+  line-height: 1.35;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.35);
+  -webkit-backdrop-filter: blur(9px);
+  backdrop-filter: blur(9px);
+}
+
+.hud-caption {
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #f0c04a;
+}
+
+.hud-big {
+  font-size: 23px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-dim { color: #a6b1b8; }
+
+.hud-objective {
+  display: flex;
+  gap: 7px;
+  margin-top: 3px;
+  font-size: 12px;
+  color: #d7dee2;
+}
+
+.hud-objective::before {
+  content: "○";
+  color: #8d99a0;
+}
+
+.hud-objective.done {
+  color: #7ed08a;
+  opacity: 0.8;
+}
+
+.hud-objective.done::before { content: "●"; color: #7ed08a; }
+
+.hud-prompt {
+  position: absolute;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + 26px);
+  transform: translateX(-50%);
+  padding: 8px 15px;
+  border-radius: 11px;
+  background: rgba(11, 15, 19, 0.78);
+  border: 1px solid rgba(240, 192, 74, 0.5);
+  color: #f4f7f8;
+  font-size: 13px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.hud-toast {
+  position: absolute;
+  left: 50%;
+  top: calc(env(safe-area-inset-top) + 96px);
+  transform: translateX(-50%);
+  max-width: 82%;
+  padding: 9px 16px;
+  border-radius: 11px;
+  background: rgba(11, 15, 19, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #f4f7f8;
+  font-size: 13px;
+  text-align: center;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  pointer-events: none;
+}
+
+.hud-toast.show { opacity: 1; }
+
+.hud-banner {
+  position: absolute;
+  left: 50%;
+  top: 34%;
+  transform: translate(-50%, -50%);
+  padding: 18px 26px;
+  border-radius: 18px;
+  background: rgba(11, 15, 19, 0.85);
+  border: 1px solid rgba(240, 192, 74, 0.55);
+  color: #f4f7f8;
+  text-align: center;
+  pointer-events: none;
+}
+
+.hud-banner strong {
+  display: block;
+  font-size: 20px;
+  letter-spacing: 0.04em;
+  color: #f0c04a;
+}
+
+.hud-banner span {
+  display: block;
+  margin-top: 5px;
+  font-size: 13px;
+  color: #c9d2d7;
+}
+
+/* Machine controls: thumb-sized, inset from the panel's edges. */
+.hud-control {
+  background-color: rgba(11, 15, 19, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+.hud-control:active { background-color: rgba(240, 192, 74, 0.55); }
+
+/* The site tally: two counters side by side with what each one counts. */
+.hud-tally {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 3px;
+}
+
+.hud-tally-value {
+  display: inline-block;
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #f4f7f8;
+}
+
+.hud-tally-value.pop { animation: hud-tally-pop 0.5s ease-out; }
+
+.hud-tally-label {
+  font-size: 11px;
+  text-align: right;
+  color: #a6b1b8;
+}
+
+/* The site plan: a card over the whole panel, with the site frozen behind it. */
+.hud-plan {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  padding: calc(env(safe-area-inset-top) + 12px)
+           calc(env(safe-area-inset-right) + 12px)
+           calc(env(safe-area-inset-bottom) + 12px)
+           calc(env(safe-area-inset-left) + 12px);
+  background: rgba(6, 9, 11, 0.8);
+  pointer-events: auto;
+}
+
+.hud-plan-card {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 9px;
+  min-height: 0;
+  padding: 16px 16px 13px;
+  border-radius: 18px;
+  background: rgba(11, 15, 19, 0.97);
+  border: 1px solid rgba(240, 192, 74, 0.6);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.55);
+}
+
+.hud-plan-head {
+  display: flex;
+  align-items: center;
+  min-height: 30px;
+  padding-right: 44px;
+}
+
+.hud-plan-head .hud-caption {
+  font-size: 11px;
+  letter-spacing: 0.22em;
+}
+
+.hud-plan-map {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.hud-plan-svg { display: block; width: 100%; height: 100%; }
+
+/* Each machine's dot sits on its place; the one being driven is larger and
+   carries a gold ring, so it reads at a glance. */
+.hud-plan-dot {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.6);
+}
+
+.hud-plan-dot.active {
+  width: 17px;
+  height: 17px;
+  box-shadow: 0 0 0 3px rgba(240, 192, 74, 0.85), 0 1px 5px rgba(0, 0, 0, 0.6);
+}
+
+.hud-plan-chip {
+  position: absolute;
+  transform: translate(12px, -50%);
+  padding: 2px 7px;
+  border-radius: 7px;
+  background: rgba(9, 12, 15, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #eef2f4;
+  font-size: 11px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.hud-plan-chip.active { border-color: rgba(240, 192, 74, 0.8); color: #f6d98a; }
+
+.hud-plan-legend { display: flex; gap: 6px; }
+
+.hud-plan-pick {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #e6ebee;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+}
+
+.hud-plan-pick.active {
+  border-color: rgba(240, 192, 74, 0.85);
+  background: rgba(240, 192, 74, 0.16);
+  color: #f6d98a;
+}
+
+.hud-plan-swatch {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.75);
+}
+
+@keyframes hud-tally-pop {
+  0% { transform: scale(1); color: #f4f7f8; }
+  30% { transform: scale(1.4); color: #f0c04a; }
+  100% { transform: scale(1); color: #f4f7f8; }
+}
