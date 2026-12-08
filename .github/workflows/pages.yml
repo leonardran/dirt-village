@@ -1,0 +1,59 @@
+# Publishes the game to GitHub Pages.
+#
+# The game is plain HTML, CSS and ES modules, so there is nothing to build:
+# every push to main deploys the files as they are, and the address always
+# serves the newest commit. The Mac launcher (Dirt Village.app) and the
+# repository's own plumbing stay out of the published site.
+
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check out the game
+        uses: actions/checkout@v4
+
+      - name: Turn Pages on for this repository
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Collect the files the game needs
+        run: |
+          mkdir -p _site
+          rsync -a \
+            --exclude '.git' \
+            --exclude '.github' \
+            --exclude '_site' \
+            --exclude '*.app' \
+            --exclude '.DS_Store' \
+            ./ _site/
+          test -f _site/index.html
+          test -f _site/vendor/three/three.module.min.js
+
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
