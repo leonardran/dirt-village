@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 import { SceneManager } from './scene.js';
-import { GameScene } from './scenes/GameScene.js';
+import { BootScene } from './scenes/BootScene.js';
 import { registerIcons } from './icons.js';
 import { themeColor } from './theme.js';
 import { registerServiceWorker } from './pwa.js';
@@ -18,6 +18,7 @@ registerIcons([
   'truck',
   'tractor',
   'shovel',
+  'car',
   'rotate-ccw',
   'chevron-up',
   'chevron-down',
@@ -27,6 +28,24 @@ registerIcons([
   'volume-x',
   'download',
   'map',
+  'book-open',
+  'drum',
+  'construction',
+  'paint-roller',
+  'cylinder',
+  'forklift',
+  'trees',
+  'tower-control',
+  'cloud-sun',
+  'sun-moon',
+  'flag',
+  'flag-off',
+  'pencil',
+  'hammer',
+  'anchor',
+  'layout-grid',
+  'drill',
+  'container',
   'x'
 ]);
 
@@ -35,14 +54,20 @@ registerServiceWorker();
 
 const stage = document.getElementById('stage');
 
+// The same game plays on a phone, a tablet and a Mac. A touch screen is the
+// one that stutters: it gives up the multisampling its own resolution already
+// stands in for, and it starts a step below the highest resolution.
+const touching = window.matchMedia('(any-pointer: coarse)').matches;
+
 const renderer = new THREE.WebGLRenderer({
-  antialias: true,
+  antialias: !touching,
   powerPreference: 'high-performance'
 });
 
 // Phones report a device pixel ratio of 3, which means rendering nine times the
 // pixels for a difference nobody can see and a frame rate everybody can.
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+// The scene manager steps this down further when frames run long.
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, touching ? 1.75 : 2));
 renderer.setClearColor(themeColor('--bg'));
 stage.appendChild(renderer.domElement);
 
@@ -53,5 +78,5 @@ camera.lookAt(0, 0, 0);
 
 // On window so the running game can be inspected from outside the module graph.
 window.game = new SceneManager(renderer, camera, stage);
-window.game.start(GameScene);
+window.game.start(BootScene);
 window.game.run();

@@ -45,6 +45,15 @@ export class SceneManager {
     // window.
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(stage);
+
+    // Resolution: the cap main.js set, stepped down when frames run long and
+    // back up when they have room again.
+    this.maxRatio = renderer.getPixelRatio();
+    this.pending = 0;
+    this.window = 0;
+    this.frames = 0;
+    this.slow = 0;
+    this.fast = 0;
   }
 
   /// Replaces the running scene. Pass the class, not an instance.
@@ -78,12 +87,66 @@ export class SceneManager {
     this.renderer.setAnimationLoop(() => {
       // Capped because a backgrounded tab returns one enormous delta, and
       // anything integrating against it teleports through the world.
-      const dt = Math.min(this.clock.getDelta(), 0.1);
+      const frame = Math.min(this.clock.getDelta(), 0.1);
+
+      // A 120 Hz screen would otherwise run the whole site twice as often as
+      // the eye can see it, for twice the work and twice the heat. Frames are
+      // gathered until there is a hundredth of a second to draw, and the frame
+      // that draws takes their whole time, so the game's clock stays exact.
+      this.pending = Math.min(0.1, this.pending + frame);
+      if (this.pending < 0.01) return;
+      const dt = this.pending;
+      this.pending = 0;
+
       if (this.scene) {
         this.scene.update(dt);
         this.renderer.render(this.scene.root, this.camera);
       }
+
+      this.sampleQuality(dt);
     });
+  }
+
+  /// Steps the resolution down when frames run long, and back up when they
+  /// have room: a valley this size drawn at twice the screen's pixels is what
+  /// makes a slower device stutter, and the same picture at one and a half
+  /// costs less than half the fill.
+  sampleQuality(dt) {
+    this.frames += 1;
+    this.window += dt;
+    if (this.window < 1) return;
+
+    const average = (this.window / this.frames) * 1000;
+    this.frames = 0;
+    this.window = 0;
+
+    const ratio = this.renderer.getPixelRatio();
+    if (average > 19 && ratio > 1) {
+      this.slow += 1;
+      this.fast = 0;
+      // Two slow seconds in a row, so one heavy moment does not blur the
+      // whole site.
+      if (this.slow < 2) return;
+      this.slow = 0;
+      this.renderer.setPixelRatio(Math.max(1, ratio - 0.25));
+      this.resize();
+      return;
+    }
+
+    if (average < 12 && ratio < this.maxRatio) {
+      this.fast += 1;
+      this.slow = 0;
+      // Four comfortable seconds before it goes back up, so the resolution
+      // never hunts between two steps.
+      if (this.fast < 4) return;
+      this.fast = 0;
+      this.renderer.setPixelRatio(Math.min(this.maxRatio, ratio + 0.25));
+      this.resize();
+      return;
+    }
+
+    this.slow = 0;
+    this.fast = 0;
   }
 }
 
