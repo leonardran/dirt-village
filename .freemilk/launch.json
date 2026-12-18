@@ -1,0 +1,15 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "Dirt Village (local host)",
+      "runtimeExecutable": "/usr/bin/python3",
+      "runtimeArgs": [
+        "Dirt Village.app/Contents/Resources/server.py",
+        "${workspaceFolder}",
+        "53929"
+      ],
+      "port": 53929
+    }
+  ]
+}

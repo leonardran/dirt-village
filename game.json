@@ -1,6 +1,6 @@
 {
   "name": "Dirt Village",
-  "version": "0.3.0",
+  "version": "1.0.0",
   "entry": "index.html",
   "engine": "three 0.185.0",
   "orientation": "any"

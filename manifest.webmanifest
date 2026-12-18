@@ -1,7 +1,7 @@
 {
   "name": "Dirt Village",
   "short_name": "Dirt Village",
-  "description": "A free-play construction sandbox: drive a bulldozer, excavator and dump truck, dig and deform the terrain, push loads around and try every machine.",
+  "description": "A free-play construction sandbox: thirteen machines, real dirt that moves, weather that floods and freezes, a village, a tip pad, a workshop and the whole valley to rearrange.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
