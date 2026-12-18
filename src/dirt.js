@@ -11,14 +11,21 @@ import * as THREE from 'three';
 const DRY = [0x7a4a28, 0x8a5a33, 0x6b3f22, 0x94633a, 0x71452a];
 const WET = [0x4a3623, 0x3f2f1e, 0x55402a];
 
-const RADIUS = 0.17;
+const RADIUS = 0.14;
 
 export class DirtChunks {
-  constructor(root, terrain, count = 800) {
+  constructor(root, terrain, count = 520) {
     this.terrain = terrain;
     this.count = count;
     this.cursor = 0;
     this.time = 0;
+
+    // Clods are rationed: they are thrown up a few at a time and a burst of
+    // digging cannot bury the ground in loose rock. The allowance refills
+    // slowly, so the amount on the ground settles instead of piling up.
+    this.budget = 120;
+    this.maxBudget = 120;
+    this.rate = 6;
 
     const geometry = new THREE.IcosahedronGeometry(RADIUS, 0);
     const material = new THREE.MeshStandardMaterial({
@@ -55,7 +62,11 @@ export class DirtChunks {
         ax: 0,
         ay: 0,
         az: 0,
-        calm: 0
+        calm: 0,
+        // When the resting clod last read the ground, and the ground it read:
+        // a field of clods on unturned ground costs nothing per frame.
+        sampled: -(i % 12) * 0.01,
+        revision: -1
       });
       this.mesh.setMatrixAt(i, hidden);
       this.mesh.setColorAt(i, this.color.set(DRY[0]));
@@ -65,8 +76,12 @@ export class DirtChunks {
     this.mesh.instanceColor.needsUpdate = true;
   }
 
-  /// Takes the next slot in the ring and puts a clod in it.
+  /// Takes the next slot in the ring and puts a clod in it. Returns null when
+  /// the allowance for new clods is spent.
   spawn(x, y, z, { vx = 0, vy = 0, vz = 0, scale = 1, wet = 0 } = {}) {
+    if (this.budget < 1) return null;
+    this.budget -= 1;
+
     const slot = this.cursor;
     this.cursor = (this.cursor + 1) % this.count;
     const chunk = this.chunks[slot];
@@ -86,6 +101,8 @@ export class DirtChunks {
     chunk.ay = (Math.random() - 0.5) * 7;
     chunk.az = (Math.random() - 0.5) * 7;
     chunk.calm = this.time;
+    chunk.sampled = -1;
+    chunk.revision = -1;
 
     const palette = wet > 0.25 ? WET : DRY;
     this.color.set(palette[Math.floor(Math.random() * palette.length)]);
@@ -107,30 +124,40 @@ export class DirtChunks {
         vx: Math.cos(angle) * speed * (0.4 + Math.random()),
         vy: up * (0.5 + Math.random()),
         vz: Math.sin(angle) * speed * (0.4 + Math.random()),
-        scale: scale * (0.55 + Math.random() * 0.9),
+        scale: scale * (0.4 + Math.random() * 0.5),
         wet: moisture
       });
     }
   }
 
   /// Lays clods down already at rest, for ground that should look loose.
+  /// They come in small clumps rather than an even field of single stones.
   scatter(x, z, radius, amount, wet) {
     const moisture = wet ?? this.terrain.wetnessAt(x, z);
+    const clumps = Math.max(1, Math.round(amount / 4));
+    const perClump = Math.max(1, Math.floor(amount / clumps));
 
-    for (let i = 0; i < amount; i++) {
+    for (let c = 0; c < clumps; c++) {
       const angle = Math.random() * Math.PI * 2;
       const distance = Math.sqrt(Math.random()) * radius;
-      const px = x + Math.cos(angle) * distance;
-      const pz = z + Math.sin(angle) * distance;
+      const cx = x + Math.cos(angle) * distance;
+      const cz = z + Math.sin(angle) * distance;
 
-      const chunk = this.spawn(px, this.terrain.heightAt(px, pz) + 0.05, pz, {
-        scale: 0.5 + Math.random() * 0.9,
-        wet: moisture
-      });
-      chunk.state = 'settled';
-      chunk.vx = 0;
-      chunk.vy = 0;
-      chunk.vz = 0;
+      for (let i = 0; i < perClump; i++) {
+        const px = cx + (Math.random() - 0.5) * 1.1;
+        const pz = cz + (Math.random() - 0.5) * 1.1;
+
+        const chunk = this.spawn(px, this.terrain.heightAt(px, pz) + 0.02, pz, {
+          scale: 0.4 + Math.random() * 0.45,
+          wet: moisture
+        });
+        if (!chunk) return;
+
+        chunk.state = 'settled';
+        chunk.vx = 0;
+        chunk.vy = 0;
+        chunk.vz = 0;
+      }
     }
   }
 
@@ -162,6 +189,12 @@ export class DirtChunks {
 
   update(dt) {
     this.time += dt;
+    this.budget = Math.min(this.maxBudget, this.budget + this.rate * dt);
+
+    // Clods leave the heightfield alone most of the time: a field of them on
+    // ground nobody is digging costs no reads and no uploads at all.
+    const revision = this.terrain.revision;
+    let changed = false;
 
     for (let i = 0; i < this.count; i++) {
       const chunk = this.chunks[i];
@@ -177,14 +210,16 @@ export class DirtChunks {
         chunk.rz += chunk.az * dt;
 
         const ground = this.terrain.heightAt(chunk.x, chunk.z);
-        if (chunk.y <= ground + 0.06) {
-          chunk.y = ground + 0.06;
+        if (chunk.y <= ground + 0.04) {
+          chunk.y = ground + 0.04;
           if (Math.abs(chunk.vy) < 1.5) {
             chunk.state = 'settled';
             chunk.vx = 0;
             chunk.vy = 0;
             chunk.vz = 0;
             chunk.calm = this.time;
+            chunk.sampled = -1;
+            chunk.revision = -1;
           } else {
             // A little bounce, and the clod skids to a stop.
             chunk.vy *= -0.26;
@@ -195,21 +230,28 @@ export class DirtChunks {
           }
         }
       } else {
-        // Resting clods follow the ground as it is dug away or piled up.
+        // Resting clods follow the ground as it is dug away or piled up, but
+        // only when the ground actually moved and only a few times a second,
+        // spread across the field so the reads stay in one frame's budget.
+        if (revision === chunk.revision || this.time - chunk.sampled < 0.12) continue;
+        chunk.sampled = this.time;
+        chunk.revision = revision;
+
         const ground = this.terrain.heightAt(chunk.x, chunk.z);
-        const target = ground + 0.06;
-        if (Math.abs(chunk.y - target) > 0.01) {
-          chunk.y += (target - chunk.y) * Math.min(1, dt * 9);
-        }
+        const target = ground + 0.04;
+        if (Math.abs(chunk.y - target) <= 0.01) continue;
+        chunk.y += (target - chunk.y) * Math.min(1, dt * 9);
       }
 
       this.dummy.position.set(chunk.x, chunk.y, chunk.z);
       this.dummy.rotation.set(chunk.rx, chunk.ry, chunk.rz);
-      this.dummy.scale.setScalar(chunk.scale);
+      this.dummy.scale.set(chunk.scale, chunk.scale * 0.72, chunk.scale);
       this.dummy.updateMatrix();
       this.mesh.setMatrixAt(i, this.dummy.matrix);
+      changed = true;
     }
 
-    this.mesh.instanceMatrix.needsUpdate = true;
+    // Only a frame that moved a clod sends the matrices to the graphics card.
+    if (changed) this.mesh.instanceMatrix.needsUpdate = true;
   }
 }
