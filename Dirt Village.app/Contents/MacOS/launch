@@ -8,14 +8,37 @@ ROOT="$(cd "$BUNDLE/../.." && pwd)"
 URL=""
 
 for PORT in 53929 53930 53931 53932; do
-  if curl -fs --max-time 0.4 "http://127.0.0.1:$PORT/" 2>/dev/null | grep -q "Dirt Village"; then
+  if /usr/bin/curl -fs --max-time 0.4 "http://127.0.0.1:$PORT/" 2>/dev/null | grep -q "Dirt Village"; then
     URL="http://127.0.0.1:$PORT/"
     break
   fi
 done
 
-if [ -z "$URL" ] && command -v python3 >/dev/null 2>&1; then
-  PORT=$(python3 - <<'PY'
+# Finder gives this script almost no PATH, so python3 has to be found by its
+# full path rather than by name: that is why a double-click used to open a
+# localhost address with nothing behind it.
+PYTHON=""
+for CANDIDATE in \
+  /usr/bin/python3 \
+  /opt/homebrew/bin/python3 \
+  /usr/local/bin/python3 \
+  "$(command -v python3 2>/dev/null)"; do
+  if [ -n "$CANDIDATE" ] && [ -x "$CANDIDATE" ]; then
+    PYTHON="$CANDIDATE"
+    break
+  fi
+done
+if [ -z "$PYTHON" ]; then
+  for CANDIDATE in /Library/Frameworks/Python.framework/Versions/*/bin/python3; do
+    if [ -x "$CANDIDATE" ]; then
+      PYTHON="$CANDIDATE"
+      break
+    fi
+  done
+fi
+
+if [ -z "$URL" ] && [ -n "$PYTHON" ]; then
+  PORT=$("$PYTHON" - <<'PY'
 import socket
 for port in range(53929, 53945):
     probe = socket.socket()
@@ -30,10 +53,10 @@ for port in range(53929, 53945):
 PY
 )
   if [ -n "$PORT" ]; then
-    (cd "$ROOT" && nohup python3 "$BUNDLE/Contents/Resources/server.py" "$ROOT" "$PORT" >/dev/null 2>&1 &)
+    (cd "$ROOT" && nohup "$PYTHON" "$BUNDLE/Contents/Resources/server.py" "$ROOT" "$PORT" >/dev/null 2>&1 &)
     COUNT=0
-    while [ "$COUNT" -lt 20 ]; do
-      if curl -fs --max-time 0.4 "http://127.0.0.1:$PORT/" 2>/dev/null | grep -q "Dirt Village"; then
+    while [ "$COUNT" -lt 24 ]; do
+      if /usr/bin/curl -fs --max-time 0.4 "http://127.0.0.1:$PORT/" 2>/dev/null | grep -q "Dirt Village"; then
         URL="http://127.0.0.1:$PORT/"
         break
       fi
@@ -44,8 +67,8 @@ PY
 fi
 
 if [ -z "$URL" ]; then
-  # Last resort: the FreeMilk preview, if the launcher is used while it runs.
-  URL="http://localhost:53929/"
+  osascript -e 'display alert "Dirt Village" message "The game server could not start. Press Run in FreeMilk to play, or open http://localhost:53929/ while the preview is running."' >/dev/null 2>&1
+  exit 1
 fi
 
 open -na "Google Chrome" --args --app="$URL" 2>/dev/null && exit 0
