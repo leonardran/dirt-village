@@ -40,7 +40,11 @@ export const HAPTICS = {
 
   repair: { events: [{ intensity: 0.7, sharpness: 0.5, time: 0, type: 'transient' }, { intensity: 0.9, sharpness: 0.75, time: 0.14, type: 'transient' }, { duration: 0.3, intensity: 0.35, releaseTime: 0.25, sharpness: 0.6, time: 0.2, type: 'continuous' }] },
 
-  hydraulic: { curves: [{ parameter: 'intensity', points: [{ time: 0, value: 0.35 }, { time: 0.18, value: 0.95 }, { time: 0.5, value: 0.25 }], time: 0 }], events: [{ intensity: 0.85, sharpness: 0.9, time: 0, type: 'transient' }, { attackTime: 0.08, duration: 0.52, intensity: 0.45, releaseTime: 0.22, sharpness: 0.35, time: 0.02, type: 'continuous' }, { intensity: 0.6, sharpness: 0.8, time: 0.3, type: 'transient' }] }
+  hydraulic: { curves: [{ parameter: 'intensity', points: [{ time: 0, value: 0.35 }, { time: 0.18, value: 0.95 }, { time: 0.5, value: 0.25 }], time: 0 }], events: [{ intensity: 0.85, sharpness: 0.9, time: 0, type: 'transient' }, { attackTime: 0.08, duration: 0.52, intensity: 0.45, releaseTime: 0.22, sharpness: 0.35, time: 0.02, type: 'continuous' }, { intensity: 0.6, sharpness: 0.8, time: 0.3, type: 'transient' }] },
+
+  roller: { curves: [{ parameter: 'intensity', points: [{ time: 0, value: 0.12 }, { time: 0.1, value: 0.42 }, { time: 0.22, value: 0.3 }, { time: 0.34, value: 0.06 }], time: 0 }], events: [{ attackTime: 0.05, duration: 0.34, intensity: 0.28, releaseTime: 0.18, sharpness: 0.08, time: 0, type: 'continuous' }] },
+
+  dozer: { curves: [{ parameter: 'intensity', points: [{ time: 0, value: 0.18 }, { time: 0.2, value: 0.72 }, { time: 0.44, value: 0.55 }, { time: 0.7, value: 0.12 }], time: 0 }], events: [{ attackTime: 0.12, duration: 0.7, intensity: 0.5, releaseTime: 0.34, sharpness: 0.1, time: 0, type: 'continuous' }, { intensity: 0.3, sharpness: 0.18, time: 0.22, type: 'transient' }, { intensity: 0.22, sharpness: 0.15, time: 0.46, type: 'transient' }] }
 };
 
 const channel =

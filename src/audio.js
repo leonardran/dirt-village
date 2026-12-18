@@ -25,6 +25,8 @@ export class SiteAudio {
 
     this.rollGain = null;
     this.rollFilter = null;
+    this.pushGain = null;
+    this.pushFilter = null;
     this.rainGain = null;
     this.windGain = null;
 
@@ -49,6 +51,7 @@ export class SiteAudio {
     this.noise = this.makeNoise(2);
     this.buildEngine();
     this.buildRoll();
+    this.buildPush();
     this.buildRain();
     this.buildWind();
 
@@ -146,6 +149,15 @@ export class SiteAudio {
     this.rollGain = roll.gain;
   }
 
+  buildPush() {
+    // A loaded blade grinding through the ground: a low grainy roar that
+    // follows the weight of dirt riding the plate, so the push is heard as
+    // well as seen. An empty blade makes no sound here.
+    const push = this.loopNoise('lowpass', 420, 0.7);
+    this.pushFilter = push.filter;
+    this.pushGain = push.gain;
+  }
+
   buildRain() {
     const rain = this.loopNoise('bandpass', 1500, 0.7);
     this.rainGain = rain.gain;
@@ -183,6 +195,17 @@ export class SiteAudio {
   setWind(amount) {
     if (!this.ready) return;
     this.windGain.gain.setTargetAtTime(clamp01(amount) * 0.08, this.ctx.currentTime, 0.6);
+  }
+
+  /// What the dozer's blade is pushing: 0 with an empty plate, 1 with a full
+  /// bow wave grinding over it. The blade's roar follows the load, so the
+  /// dirt is heard climbing the plate and easing again as it spills off.
+  setPush(amount) {
+    if (!this.ready) return;
+    const now = this.ctx.currentTime;
+    const load = clamp01(amount);
+    this.pushGain.gain.setTargetAtTime(load * 0.15, now, 0.12);
+    this.pushFilter.frequency.setTargetAtTime(300 + load * 540, now, 0.14);
   }
 
   toggleMute() {
