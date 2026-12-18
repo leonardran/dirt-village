@@ -6,6 +6,7 @@ import { addButton, addText, clearHUD } from '../hud.js';
 import { buildDozer } from '../machines.js';
 import { onInstallAvailable, installApp } from '../pwa.js';
 import { GameScene } from './GameScene.js';
+import { loadSite } from '../site.js';
 
 export class BootScene extends Scene {
   create() {
@@ -142,7 +143,7 @@ export class BootScene extends Scene {
       }
     });
 
-    addText('WASD drive · Space works the machine · 1-3 or Q switches · drag to look · pinch or wheel zooms', {
+    addText('WASD drive · Space works the machine · O every button · 1-9 or Q switches · drag to look · pinch or wheel zooms', {
       bottom: '9%',
       left: '0',
       right: '0',
@@ -183,10 +184,15 @@ export class BootScene extends Scene {
     window.addEventListener('keydown', this.onKeyDown);
   }
 
-  start() {
+  async start() {
     if (this.started) return;
     this.started = true;
-    this.game.start(GameScene);
+
+    // The site is read before it is opened, so the valley comes back as it
+    // was left rather than being built fresh and then wound back. A site that
+    // cannot be read is simply a fresh valley.
+    const site = await loadSite();
+    this.game.start(GameScene, site);
   }
 
   resize(width, height) {
